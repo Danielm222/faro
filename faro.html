@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Livello Faro</title>
+  <style>
+    :root {
+      --bg-top: #0f172a;
+      --bg-bottom: #1e293b;
+      --panel: rgba(15, 23, 42, 0.82);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #f97316;
+      --accent-strong: #ea580c;
+      --danger: #f87171;
+      --success: #4ade80;
+      --warning: #fdba74;
+      --shadow: 0 24px 70px rgba(2, 6, 23, 0.45);
+      --overlay: rgba(2, 6, 23, 0.76);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(249, 115, 22, 0.25), transparent 30%),
+        linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+      touch-action: manipulation;
+    }
+
+    body.is-locked {
+      overflow: hidden;
+    }
+
+    .card {
+      position: relative;
+      width: min(100%, 760px);
+      padding: 32px;
+      border-radius: 24px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    body.is-locked .card {
+      filter: blur(4px) saturate(0.7);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    h1,
+    h2 {
+      margin-top: 0;
+      line-height: 1.15;
+    }
+
+    h1 {
+      font-size: clamp(1.9rem, 5vw, 3.1rem);
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      font-size: clamp(1.35rem, 4vw, 2rem);
+      margin-bottom: 18px;
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 1.04rem;
+      line-height: 1.6;
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .question {
+      margin: 26px 0;
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .question-title {
+      margin: 0 0 14px;
+      color: var(--text);
+      font-size: 1.08rem;
+    }
+
+    .choices {
+      display: grid;
+      gap: 10px;
+    }
+
+    .choice {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 52px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      background: rgba(15, 23, 42, 0.55);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .choice:hover {
+      transform: translateX(4px);
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    .choice input {
+      flex: 0 0 auto;
+    }
+
+    input[type="radio"],
+    input[type="number"] {
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 24px;
+      min-height: 52px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      box-shadow: 0 14px 30px rgba(234, 88, 12, 0.32);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+      box-shadow: none;
+    }
+
+    .riddle {
+      margin: 18px 0 24px;
+      padding: 24px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: pre-line;
+      font-size: 1.16rem;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    .memory-stage {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .memory-display {
+      min-height: 136px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: clamp(1.8rem, 8vw, 3.4rem);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-align: center;
+      text-transform: lowercase;
+    }
+
+    .memory-hint {
+      min-height: 48px;
+      color: var(--muted);
+      text-align: center;
+      white-space: pre-line;
+      line-height: 1.6;
+    }
+
+    .answer-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .answer-row input {
+      flex: 1 1 180px;
+      min-width: 0;
+      min-height: 52px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .answer-row input::placeholder {
+      color: #94a3b8;
+    }
+
+    .timer {
+      margin-top: 14px;
+      color: var(--warning);
+      font-weight: 700;
+      min-height: 24px;
+    }
+
+    .clue {
+      margin-top: 22px;
+      padding: 22px;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 18px 18px 0;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      white-space: pre-line;
+      font-size: 1.12rem;
+      line-height: 1.7;
+    }
+
+    .modal-layer {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      background: var(--overlay);
+      z-index: 1000;
+    }
+
+    .modal-layer.visible {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal {
+      width: min(100%, 420px);
+      padding: 24px;
+      border-radius: 22px;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+
+    .modal-title {
+      margin: 0 0 12px;
+      font-size: 1.45rem;
+      color: var(--text);
+    }
+
+    .modal-text {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+
+    .modal-actions {
+      margin-top: 22px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .modal.warning .modal-title {
+      color: var(--warning);
+    }
+
+    .modal.error .modal-title {
+      color: var(--danger);
+    }
+
+    .modal.success .modal-title {
+      color: var(--success);
+    }
+
+    .lock-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      background: rgba(2, 6, 23, 0.88);
+      z-index: 1100;
+    }
+
+    .lock-overlay.visible {
+      display: flex;
+    }
+
+    .lock-box {
+      width: min(100%, 480px);
+      padding: 26px;
+      border-radius: 24px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(248, 113, 113, 0.32);
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    .lock-box h2 {
+      margin-bottom: 12px;
+      color: var(--danger);
+    }
+
+    .lock-box p {
+      margin-bottom: 0;
+    }
+
+    .lock-countdown {
+      margin-top: 16px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--warning);
+    }
+
+    .lock-bypass {
+      margin-top: 20px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .lock-bypass input {
+      width: 100%;
+      min-height: 50px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.82);
+      color: var(--text);
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    .lock-bypass input::placeholder {
+      color: #94a3b8;
+    }
+
+    .lock-bypass button {
+      width: 100%;
+      min-height: 50px;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        align-items: stretch;
+      }
+
+      .card {
+        width: 100%;
+        padding: 22px 18px;
+        border-radius: 20px;
+        align-self: center;
+      }
+
+      .question {
+        padding: 16px;
+      }
+
+      .choice {
+        min-height: 56px;
+      }
+
+      .answer-row {
+        flex-direction: column;
+      }
+
+      .answer-row input,
+      .answer-row button,
+      .actions button {
+        width: 100%;
+      }
+
+      .modal,
+      .lock-box {
+        padding: 22px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" aria-live="polite">
+    <section class="screen active" id="screen-quiz">
+      <h1>Livello Faro</h1>
+      <p>Rispondete correttamente alle due domande per continuare.</p>
+
+      <div class="question">
+        <h2 class="question-title">1. Che squadra siete?</h2>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="team" value="squadra 1"> Squadra 1</label>
+          <label class="choice"><input type="radio" name="team" value="squadra 2"> Squadra 2</label>
+          <label class="choice"><input type="radio" name="team" value="squadra 3"> Squadra 3</label>
+        </div>
+      </div>
+
+      <div class="question">
+        <h2 class="question-title">2. A che livello siete arrivati?</h2>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="level" value="livello 1"> Livello 1</label>
+          <label class="choice"><input type="radio" name="level" value="livello 2"> Livello 2</label>
+          <label class="choice"><input type="radio" name="level" value="livello 3"> Livello 3</label>
+          <label class="choice"><input type="radio" name="level" value="livello 4"> Livello 4</label>
+          <label class="choice"><input type="radio" name="level" value="livello 5"> Livello 5</label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="check-quiz" type="button">Continua</button>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-riddle">
+      <h1>Memoria di ferro</h1>
+      <div class="riddle">Memorizzate le 10 parole che vi verranno mostrate nell'ordine corretto.
+Poi indicate la parola richiesta.</div>
+
+      <div class="memory-stage">
+        <div class="memory-display" id="memory-display">Premi "Avvia sequenza"</div>
+        <div class="memory-hint" id="memory-hint">Le parole appariranno una alla volta. Cerca di memorizzarle tutte nell'ordine corretto.</div>
+      </div>
+
+      <div class="answer-row">
+        <input id="riddle-answer" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Inserisci la parola richiesta" disabled>
+        <button id="submit-riddle" type="button" disabled>Invia risposta</button>
+      </div>
+      <div class="actions">
+        <button id="start-sequence" type="button">Avvia sequenza</button>
+      </div>
+      <div class="timer" id="timer-message" aria-live="polite"></div>
+    </section>
+
+    <section class="screen" id="screen-success">
+      <h1>Corretto!</h1>
+      <p>Avete risolto l'enigma. Potete svelare il prossimo indizio.</p>
+      <div class="actions">
+        <button id="reveal-clue" type="button">Svela prossimo indizio</button>
+      </div>
+      <div class="clue" id="clue-box" hidden>Vive consumandosi.
+Più illumina gli altri, prima scompare.</div>
+    </section>
+  </main>
+
+  <div class="modal-layer" id="modal-layer" aria-hidden="true">
+    <div class="modal" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 class="modal-title" id="modal-title">Messaggio</h2>
+      <p class="modal-text" id="modal-text"></p>
+      <div class="modal-actions">
+        <button id="modal-button" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lock-overlay" id="lock-overlay">
+    <div class="lock-box">
+      <h2>Blocco attivo</h2>
+      <p id="lock-text">Rilevato comportamento scorretto, avviato blocco di 10 minuti.</p>
+      <div class="lock-countdown" id="lock-countdown"></div>
+      <div class="lock-bypass">
+        <input id="bypass-password" type="password" placeholder="Inserisci password di sblocco">
+        <button id="unlock-button" type="button">Sblocca</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BLOCK_STORAGE_KEY = "quizBlockUntil";
+    const RIDDLE_LOCK_MS = 30000;
+    const BEHAVIOR_LOCK_MS = 10 * 60 * 1000;
+
+    const screens = {
+      quiz: document.getElementById("screen-quiz"),
+      riddle: document.getElementById("screen-riddle"),
+      success: document.getElementById("screen-success")
+    };
+
+    const riddleAnswer = document.getElementById("riddle-answer");
+    const submitRiddleButton = document.getElementById("submit-riddle");
+    const startSequenceButton = document.getElementById("start-sequence");
+    const revealClueButton = document.getElementById("reveal-clue");
+    const clueBox = document.getElementById("clue-box");
+    const timerMessage = document.getElementById("timer-message");
+    const memoryDisplay = document.getElementById("memory-display");
+    const memoryHint = document.getElementById("memory-hint");
+
+    const modalLayer = document.getElementById("modal-layer");
+    const modalBox = document.getElementById("modal-box");
+    const modalTitle = document.getElementById("modal-title");
+    const modalText = document.getElementById("modal-text");
+    const modalButton = document.getElementById("modal-button");
+
+    const lockOverlay = document.getElementById("lock-overlay");
+    const lockText = document.getElementById("lock-text");
+    const lockCountdown = document.getElementById("lock-countdown");
+    const bypassPasswordInput = document.getElementById("bypass-password");
+    const unlockButton = document.getElementById("unlock-button");
+
+    let riddleLockUntil = 0;
+    let riddleTimerId = null;
+    let behaviorLockUntil = 0;
+    let behaviorLockTimerId = null;
+    let lockReasonShown = false;
+    let wordSequence = [];
+    let targetWordIndex = -1;
+    let sequenceIsPlaying = false;
+    let sequenceTimeoutId = null;
+    let activeSequenceToken = 0;
+
+    const ordinalLabels = [
+      "prima",
+      "seconda",
+      "terza",
+      "quarta",
+      "quinta",
+      "sesta",
+      "settima",
+      "ottava",
+      "nona",
+      "decima"
+    ];
+
+    const italianWords = [
+      "albero", "nuvola", "fiume", "specchio", "candela", "sentiero", "cuscino", "montagna", "quaderno", "tramonto",
+      "balcone", "tempesta", "silenzio", "farfalla", "chitarra", "lanterna", "sabbia", "castello", "goccia", "taccuino",
+      "bicicletta", "finestra", "bosco", "respiro", "stella", "tappeto", "corallo", "isola", "valigia", "campana",
+      "ghiaccio", "mattino", "fruscio", "vortice", "piazza", "libellula", "prateria", "orizzonte", "abbraccio", "cortile"
+    ];
+
+    function showScreen(screenName) {
+      Object.values(screens).forEach((screen) => screen.classList.remove("active"));
+      screens[screenName].classList.add("active");
+    }
+
+    function showModal(title, text, variant, options = {}) {
+      modalTitle.textContent = title;
+      modalText.textContent = text;
+      modalBox.className = "modal" + (variant ? " " + variant : "");
+      modalButton.textContent = options.buttonLabel || "OK";
+      modalButton.hidden = options.hideButton === true;
+      modalLayer.classList.add("visible");
+      modalLayer.setAttribute("aria-hidden", "false");
+
+      if (!modalButton.hidden) {
+        modalButton.focus();
+      }
+    }
+
+    function hideModal() {
+      modalLayer.classList.remove("visible");
+      modalLayer.setAttribute("aria-hidden", "true");
+    }
+
+    function formatDuration(ms) {
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+    }
+
+    function shuffleWords(words) {
+      const copy = [...words];
+
+      for (let index = copy.length - 1; index > 0; index -= 1) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [copy[index], copy[randomIndex]] = [copy[randomIndex], copy[index]];
+      }
+
+      return copy;
+    }
+
+    function setRiddleInputsEnabled(enabled) {
+      const blockedByBehavior = Date.now() < behaviorLockUntil;
+      const shouldDisable = !enabled || blockedByBehavior || sequenceIsPlaying;
+      riddleAnswer.disabled = shouldDisable;
+      submitRiddleButton.disabled = shouldDisable;
+    }
+
+    function resetMemoryChallenge(message) {
+      if (sequenceTimeoutId) {
+        clearTimeout(sequenceTimeoutId);
+        sequenceTimeoutId = null;
+      }
+
+      sequenceIsPlaying = false;
+      activeSequenceToken += 1;
+      wordSequence = [];
+      targetWordIndex = -1;
+      riddleAnswer.value = "";
+      memoryDisplay.textContent = "Premi \"Avvia sequenza\"";
+      memoryHint.textContent = message || "Le parole appariranno una alla volta. Cerca di memorizzarle tutte nell'ordine corretto.";
+      startSequenceButton.disabled = Date.now() < behaviorLockUntil || Date.now() < riddleLockUntil;
+      setRiddleInputsEnabled(false);
+    }
+
+    function prepareMemoryChallenge() {
+      wordSequence = shuffleWords(italianWords).slice(0, 10);
+      targetWordIndex = Math.floor(Math.random() * wordSequence.length);
+      riddleAnswer.value = "";
+      memoryHint.textContent = "Le parole appariranno rapidamente. Concentrati.";
+      memoryDisplay.textContent = "Preparati...";
+      setRiddleInputsEnabled(false);
+    }
+
+    function finishSequence(token) {
+      if (token !== activeSequenceToken) {
+        return;
+      }
+
+      sequenceIsPlaying = false;
+      sequenceTimeoutId = null;
+      memoryDisplay.textContent = "?";
+      memoryHint.textContent = "Qual era la " + ordinalLabels[targetWordIndex] + " parola mostrata?";
+      startSequenceButton.disabled = true;
+      setRiddleInputsEnabled(true);
+      riddleAnswer.focus();
+    }
+
+    function showWordAtIndex(token, index) {
+      if (token !== activeSequenceToken) {
+        return;
+      }
+
+      if (index >= wordSequence.length) {
+        finishSequence(token);
+        return;
+      }
+
+      memoryDisplay.textContent = wordSequence[index];
+      sequenceTimeoutId = setTimeout(() => showWordAtIndex(token, index + 1), 850);
+    }
+
+    function startSequence() {
+      if (Date.now() < behaviorLockUntil || Date.now() < riddleLockUntil || sequenceIsPlaying) {
+        return;
+      }
+
+      prepareMemoryChallenge();
+      sequenceIsPlaying = true;
+      activeSequenceToken += 1;
+      const currentToken = activeSequenceToken;
+      startSequenceButton.disabled = true;
+      memoryHint.textContent = "Memorizza ogni parola nell'ordine corretto.";
+      sequenceTimeoutId = setTimeout(() => showWordAtIndex(currentToken, 0), 550);
+    }
+
+    function updateRiddleTimer() {
+      const remainingMs = riddleLockUntil - Date.now();
+
+      if (remainingMs <= 0) {
+        clearInterval(riddleTimerId);
+        riddleTimerId = null;
+        timerMessage.textContent = "Puoi riprovare adesso.";
+        resetMemoryChallenge("Il nuovo tentativo è pronto. Premi \"Avvia sequenza\" per vedere un nuovo gruppo di parole.");
+        return;
+      }
+
+      timerMessage.textContent = "Nuovo tentativo disponibile tra " + Math.ceil(remainingMs / 1000) + " secondi.";
+      startSequenceButton.disabled = true;
+      setRiddleInputsEnabled(false);
+    }
+
+    function startRiddleLockout() {
+      riddleLockUntil = Date.now() + RIDDLE_LOCK_MS;
+
+      if (riddleTimerId) {
+        clearInterval(riddleTimerId);
+      }
+
+      updateRiddleTimer();
+      riddleTimerId = setInterval(updateRiddleTimer, 1000);
+    }
+
+    function saveBehaviorLock(until) {
+      behaviorLockUntil = until;
+      localStorage.setItem(BLOCK_STORAGE_KEY, String(until));
+    }
+
+    function clearBehaviorLock() {
+      behaviorLockUntil = 0;
+      lockReasonShown = false;
+      localStorage.removeItem(BLOCK_STORAGE_KEY);
+      document.body.classList.remove("is-locked");
+      lockOverlay.classList.remove("visible");
+      hideModal();
+      bypassPasswordInput.value = "";
+
+      if (behaviorLockTimerId) {
+        clearInterval(behaviorLockTimerId);
+        behaviorLockTimerId = null;
+      }
+
+      if (Date.now() >= riddleLockUntil) {
+        startSequenceButton.disabled = false;
+        setRiddleInputsEnabled(true);
+      }
+    }
+
+    function renderBehaviorLock() {
+      const remainingMs = behaviorLockUntil - Date.now();
+
+      if (remainingMs <= 0) {
+        clearBehaviorLock();
+        showModal("Blocco finito", "Il blocco è terminato, puoi tornare a giocare.", "success");
+        return;
+      }
+
+      document.body.classList.add("is-locked");
+      lockOverlay.classList.add("visible");
+      lockCountdown.textContent = "Tempo rimanente: " + formatDuration(remainingMs);
+      startSequenceButton.disabled = true;
+      setRiddleInputsEnabled(false);
+    }
+
+    function startBehaviorLock(reasonText) {
+      const newUntil = Date.now() + BEHAVIOR_LOCK_MS;
+      saveBehaviorLock(newUntil);
+      lockText.textContent = reasonText || "Rilevato comportamento scorretto, avviato blocco di 10 minuti.";
+      renderBehaviorLock();
+      bypassPasswordInput.value = "";
+
+      if (behaviorLockTimerId) {
+        clearInterval(behaviorLockTimerId);
+      }
+
+      behaviorLockTimerId = setInterval(renderBehaviorLock, 1000);
+
+      if (!lockReasonShown) {
+        showModal("Blocco attivo", lockText.textContent, "error", { hideButton: true });
+        lockReasonShown = true;
+      }
+    }
+
+    function restoreBehaviorLock() {
+      const savedUntil = Number(localStorage.getItem(BLOCK_STORAGE_KEY) || "0");
+
+      if (savedUntil > Date.now()) {
+        behaviorLockUntil = savedUntil;
+        lockText.textContent = "Rilevato comportamento scorretto, avviato blocco di 10 minuti.";
+        bypassPasswordInput.value = "";
+        renderBehaviorLock();
+        behaviorLockTimerId = setInterval(renderBehaviorLock, 1000);
+        showModal("Blocco attivo", lockText.textContent, "error", { hideButton: true });
+        lockReasonShown = true;
+      } else {
+        clearBehaviorLock();
+      }
+    }
+
+    function triggerBehaviorViolation() {
+      if (Date.now() < behaviorLockUntil) {
+        return;
+      }
+
+      startBehaviorLock("Rilevato comportamento scorretto, avviato blocco di 10 minuti.");
+    }
+
+    function tryBypassLock() {
+      if (Date.now() >= behaviorLockUntil) {
+        return;
+      }
+
+      if (bypassPasswordInput.value.trim() === "zebedei") {
+        clearBehaviorLock();
+        showModal("Blocco disattivato", "Password corretta. Puoi tornare a giocare.", "success");
+        return;
+      }
+
+      showModal("Password errata", "La password inserita non è corretta.", "error");
+      bypassPasswordInput.focus();
+      bypassPasswordInput.select();
+    }
+
+    document.getElementById("check-quiz").addEventListener("click", () => {
+      if (Date.now() < behaviorLockUntil) {
+        return;
+      }
+
+      const selectedTeam = document.querySelector('input[name="team"]:checked');
+      const selectedLevel = document.querySelector('input[name="level"]:checked');
+
+      if (!selectedTeam || !selectedLevel) {
+        showModal("Attenzione", "Selezionate una risposta per entrambe le domande.", "warning");
+        return;
+      }
+
+      const isCorrect = selectedTeam.value === "squadra 3" && selectedLevel.value === "livello 3";
+
+      if (!isCorrect) {
+        showModal("Codice errato", "Non è il codice corretto! Cercate altrove", "error");
+        return;
+      }
+
+      showScreen("riddle");
+      resetMemoryChallenge("Premi \"Avvia sequenza\" per iniziare il test di memoria.");
+      showModal("Corretto", "Accesso consentito. Potete passare all'enigma.", "success");
+    });
+
+    submitRiddleButton.addEventListener("click", () => {
+      if (Date.now() < behaviorLockUntil || Date.now() < riddleLockUntil || targetWordIndex < 0) {
+        return;
+      }
+
+      const answer = riddleAnswer.value.trim().toLowerCase();
+
+      if (answer === wordSequence[targetWordIndex]) {
+        timerMessage.textContent = "";
+        showScreen("success");
+        showModal("Corretto!", "Hai ricordato la parola giusta.", "success");
+        return;
+      }
+
+      resetMemoryChallenge("Tentativo fallito. Dopo il timer comparirà una nuova sequenza di parole.");
+      startRiddleLockout();
+      showModal("Errore", "Ritenta tra 30 secondi", "error");
+    });
+
+    riddleAnswer.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitRiddleButton.click();
+      }
+    });
+
+    revealClueButton.addEventListener("click", () => {
+      if (Date.now() < behaviorLockUntil) {
+        return;
+      }
+
+      clueBox.hidden = false;
+      revealClueButton.disabled = true;
+      revealClueButton.textContent = "Indizio svelato";
+      showModal("Prossimo indizio", "Vive consumandosi.\nPiù illumina gli altri, prima scompare.", "success");
+    });
+
+    modalButton.addEventListener("click", hideModal);
+
+    modalLayer.addEventListener("click", (event) => {
+      if (event.target === modalLayer && !modalButton.hidden) {
+        hideModal();
+      }
+    });
+
+    unlockButton.addEventListener("click", tryBypassLock);
+    startSequenceButton.addEventListener("click", startSequence);
+
+    bypassPasswordInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        tryBypassLock();
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        triggerBehaviorViolation();
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      triggerBehaviorViolation();
+    });
+
+    window.addEventListener("beforeunload", (event) => {
+      triggerBehaviorViolation();
+      event.preventDefault();
+      event.returnValue = "";
+    });
+
+    resetMemoryChallenge();
+    restoreBehaviorLock();
+  </script>
+</body>
+</html>
